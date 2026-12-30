@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>LiquiMX · Calculadora de Liquidación y Finiquito México 2026</title>
+  <meta name="description" content="Calcula liquidación por despido injustificado, 20 días por año (Art. 50 LFT), finiquito por renuncia e ISR 2026 en México." />
+
+  <!-- PWA & iPhone / iOS Standalone Support (Sin restricciones de Apple) -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#006847" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LiquiMX" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="mx-bar"></div>
+
+  <div class="app-shell">
+    <!-- TAB 1: CALCULADORA -->
+    <main id="view-calculator" class="screen">
+      <div class="header-row">
+        <div>
+          <h1 class="app-title">LiquiMX · LFT 2026</h1>
+          <p class="app-subtitle">Calculadora de Liquidación y Finiquito en México</p>
+        </div>
+        <button id="btn-reset" class="icon-btn" title="Restablecer valores" aria-label="Restablecer">↺</button>
+      </div>
+
+      <!-- Banner de instalación en iPhone (solo visible en Safari antes de instalar) -->
+      <div id="ios-install-banner" class="install-banner hidden">
+        <img src="icons/apple-touch-icon-180.png" alt="Ícono LiquiMX" />
+        <div style="flex:1">
+          <h4>Instala LiquiMX en tu iPhone (sin restricciones)</h4>
+          <p>En Safari toca el botón <strong>Compartir (□↑)</strong> y elige <strong>“Agregar a inicio”</strong>. Quedará con su ícono tricolor y funcionará sin internet.</p>
+        </div>
+        <button id="btn-close-banner" class="banner-close" aria-label="Cerrar">×</button>
+      </div>
+
+      <!-- 1. Tipo de terminación -->
+      <section class="card">
+        <h2 class="card-title">⚖️ Tipo de terminación laboral</h2>
+        <div id="termination-list"></div>
+      </section>
+
+      <!-- 2. Salario y zona -->
+      <section class="card">
+        <h2 class="card-title">💼 Salario y zona geográfica</h2>
+        <div class="field">
+          <label for="input-label">Referencia (opcional, para historial)</label>
+          <input id="input-label" type="text" placeholder="Ej. Mi puesto - Empresa ABC" />
+        </div>
+
+        <div class="segmented" role="group" aria-label="Periodicidad del salario">
+          <button type="button" id="seg-monthly" class="active">Mensual bruto</button>
+          <button type="button" id="seg-daily">Diario</button>
+        </div>
+
+        <div class="field">
+          <label id="salary-field-label" for="input-salary">Salario mensual bruto (MXN)</label>
+          <div class="input-wrap has-prefix">
+            <span class="input-prefix">$</span>
+            <input id="input-salary" type="number" inputmode="decimal" step="0.01" value="15000" />
+          </div>
+          <div id="salary-equiv" class="hint">Equivalente a $500.00 diarios (base 30 días)</div>
+        </div>
+
+        <div class="field">
+          <label>Zona salarial (tope 2×SM en Prima de Antigüedad)</label>
+          <div class="chip-row">
+            <button type="button" id="zone-general" class="chip active">Zona General ($315.04)</button>
+            <button type="button" id="zone-border" class="chip">Frontera Norte ($440.87)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Fechas y antigüedad -->
+      <section class="card">
+        <h2 class="card-title">📅 Periodo laboral y antigüedad</h2>
+        <div class="grid-2">
+          <button type="button" id="btn-start-date" class="date-btn">
+            <div class="date-btn-label"><span>Fecha de ingreso</span><span>✏️</span></div>
+            <div id="display-start-date" class="date-btn-value"></div>
+          </button>
+          <button type="button" id="btn-end-date" class="date-btn">
+            <div class="date-btn-label"><span>Fecha de baja</span><span>✏️</span></div>
+            <div id="display-end-date" class="date-btn-value"></div>
+          </button>
+        </div>
+        <div class="hint">Toca cualquier fecha para elegir rápido día, mes y año o usar el calendario.</div>
+
+        <div id="seniority-preview" class="seniority-box"></div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="input-pending-salary">Días sin pagar</label>
+            <input id="input-pending-salary" type="number" inputmode="decimal" step="0.5" min="0" value="0" />
+          </div>
+          <div class="field">
+            <label for="input-pending-vac">Vac. años anteriores</label>
+            <input id="input-pending-vac" type="number" inputmode="decimal" step="0.5" min="0" value="0" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Prestaciones superiores e ISR -->
+      <section class="card">
+        <div id="accordion-toggle" class="accordion-head">
+          <div>
+            <div style="font-weight:700;font-size:0.93rem;">⚙️ Prestaciones superiores e ISR</div>
+            <div class="hint" style="margin-top:2px;">Aguinaldo, prima vacacional, vales, bonos e ISR 2026</div>
+          </div>
+          <span id="accordion-chevron" style="font-size:1.1rem;color:var(--text-muted);">▾</span>
+        </div>
+
+        <div id="accordion-body" class="accordion-body hidden">
+          <div class="grid-2">
+            <div class="field">
+              <label for="input-aguinaldo">Aguinaldo (días)</label>
+              <input id="input-aguinaldo" type="number" inputmode="decimal" min="15" value="15" />
+              <div class="hint">Mín. ley: 15</div>
+            </div>
+            <div class="field">
+              <label for="input-prima-vac">Prima vac. (%)</label>
+              <input id="input-prima-vac" type="number" inputmode="decimal" min="25" value="25" />
+              <div class="hint">Mín. ley: 25%</div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="input-custom-vac">Vacaciones anuales superiores a la ley (opcional)</label>
+            <input id="input-custom-vac" type="number" inputmode="numeric" placeholder="Automático según Art. 76 LFT" />
+          </div>
+          <div class="field">
+            <label for="input-extra-daily">Prestaciones fijas diarias integrables al SDI</label>
+            <div class="input-wrap has-prefix">
+              <span class="input-prefix">$</span>
+              <input id="input-extra-daily" type="number" inputmode="decimal" min="0" value="0" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="input-bonuses">Bonos, comisiones o vales pendientes (pago único)</label>
+            <div class="input-wrap has-prefix">
+              <span class="input-prefix">$</span>
+              <input id="input-bonuses" type="number" inputmode="decimal" min="0" value="0" />
+            </div>
+          </div>
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <div style="font-weight:600;font-size:0.88rem;">Calcular ISR estimado 2026</div>
+            <div class="hint" style="margin-top:2px;">Exenciones UMA 2026 ($117.31) y tarifa Art. 96 LISR</div>
+          </div>
+          <label class="switch">
+            <input id="toggle-isr" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <div id="form-error" class="error-box hidden"></div>
+
+      <button type="button" id="btn-calculate" class="btn-primary">Calcular Liquidación</button>
+    </main>
+
+    <!-- TAB 2: HISTORIAL -->
+    <section id="view-history" class="screen hidden">
+      <div class="header-row">
+        <div>
+          <h1 class="app-title">Historial de Cálculos</h1>
+          <p id="history-count-text" class="app-subtitle">0 registros guardados en este dispositivo</p>
+        </div>
+        <button id="btn-clear-history" class="btn-tonal hidden" style="color:var(--danger);">Limpiar</button>
+      </div>
+      <div id="history-list"></div>
+    </section>
+
+    <!-- TAB 3: GUÍA LFT -->
+    <section id="view-guide" class="screen hidden">
+      <h1 class="app-title">Guía Laboral México 2026</h1>
+      <p class="app-subtitle" style="margin-bottom:14px;">Referencia rápida de la Ley Federal del Trabajo y parámetros oficiales.</p>
+
+      <div class="card">
+        <h3 class="card-title">📊 Valores oficiales vigentes 2026</h3>
+        <div class="kv-row"><span>Salario Mínimo General</span><strong>$315.04 / día</strong></div>
+        <div class="kv-row"><span>Salario Mínimo Frontera Norte</span><strong>$440.87 / día</strong></div>
+        <div class="kv-row"><span>Tope Prima Antigüedad General (2×SM)</span><strong>$630.08 / día</strong></div>
+        <div class="kv-row"><span>Tope Prima Antigüedad ZLFN (2×SM)</span><strong>$881.74 / día</strong></div>
+        <div class="kv-row"><span>UMA Diaria 2026 (INEGI)</span><strong>$117.31 / día</strong></div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">⚖️ ¿Liquidación o Finiquito?</h3>
+        <p class="hint" style="font-size:0.83rem;color:var(--text);line-height:1.48;margin-top:0;">
+          <strong>• Finiquito (Renuncia voluntaria — Art. 53 LFT):</strong> Días trabajados sin pagar, aguinaldo proporcional (Art. 87), vacaciones pendientes y proporcionales (Arts. 76 y 79), prima vacacional (Art. 80) y prima de antigüedad solo con 15 años o más (Art. 162 Fracc. III).<br><br>
+          <strong>• Liquidación (Despido injustificado — Art. 48 LFT):</strong> Todo lo del finiquito + 3 meses (90 días) de Salario Diario Integrado (SDI) + Prima de Antigüedad (12 días/año sin importar antigüedad, topada a 2×SM).<br><br>
+          <strong>• 20 días por año (Art. 50 Fracc. II LFT):</strong> Aplica adicionalmente por negativa de reinstalación o rescisión imputable al patrón (Arts. 51 y 52 LFT).
+        </p>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">🏖️ Vacaciones Dignas (Art. 76 LFT)</h3>
+        <div class="kv-row"><span>Año 1</span><strong>12 días</strong></div>
+        <div class="kv-row"><span>Año 2</span><strong>14 días</strong></div>
+        <div class="kv-row"><span>Año 3</span><strong>16 días</strong></div>
+        <div class="kv-row"><span>Año 4</span><strong>18 días</strong></div>
+        <div class="kv-row"><span>Año 5</span><strong>20 días</strong></div>
+        <div class="kv-row"><span>Años 6 a 10</span><strong>22 días</strong></div>
+        <div class="kv-row"><span>Años 11 a 15</span><strong>24 días</strong></div>
+        <div class="kv-row"><span>Años 16 a 20</span><strong>26 días</strong></div>
+        <div class="kv-row"><span>Años 21 a 25</span><strong>28 días</strong></div>
+        <div class="kv-row"><span>Años 26 a 30</span><strong>30 días</strong></div>
+      </div>
+
+      <div class="card" style="background:var(--primary-soft);border-color:var(--primary);">
+        <h3 class="card-title" style="color:var(--on-primary-soft);">🏛️ Plazos legales y PROFEDET</h3>
+        <p style="margin:0;font-size:0.82rem;color:var(--on-primary-soft);line-height:1.45;">
+          Tienes <strong>2 meses</strong> a partir del despido para reclamar indemnización (Art. 518 LFT) y <strong>1 año</strong> para prestaciones como aguinaldo o vacaciones (Art. 516 LFT).<br><br>
+          <strong>PROFEDET</strong> brinda asesoría y defensa laboral gratuita en todo México:<br>
+          Teléfonos: <strong>800 911 7877</strong> y <strong>800 717 2942</strong>.
+        </p>
+      </div>
+    </section>
+
+    <!-- PANTALLA DE RESULTADO -->
+    <section id="view-result" class="screen hidden">
+      <div class="header-row no-print">
+        <button id="btn-back-result" class="icon-btn" aria-label="Regresar">←</button>
+        <div style="flex:1">
+          <h2 id="res-title" style="margin:0;font-size:1.05rem;"></h2>
+          <p id="res-subtitle" class="app-subtitle"></p>
+        </div>
+      </div>
+      <div id="result-content"></div>
+    </section>
+  </div>
+
+  <!-- BARRA INFERIOR ESTILO iOS -->
+  <nav id="tab-bar" class="tab-bar">
+    <button type="button" class="tab-btn active" data-tab="calculator">
+      <span class="tab-icon">🧮</span>
+      <span>Calcular</span>
+    </button>
+    <button type="button" class="tab-btn" data-tab="history">
+      <span class="tab-icon">🕘</span>
+      <span>Historial</span>
+      <span id="history-badge" class="tab-badge hidden">0</span>
+    </button>
+    <button type="button" class="tab-btn" data-tab="guide">
+      <span class="tab-icon">📖</span>
+      <span>Guía LFT</span>
+    </button>
+  </nav>
+
+  <!-- MODAL SELECTOR RÁPIDO DE FECHAS -->
+  <div id="date-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <h3 id="date-modal-title" style="margin:0;color:var(--primary);font-size:1.05rem;">Fecha</h3>
+      <div id="date-modal-long" style="font-size:0.86rem;font-weight:600;margin:3px 0 12px;"></div>
+
+      <div class="segmented" style="margin-bottom:12px;">
+        <button type="button" id="dm-mode-fast" class="active">Rápido (Día/Mes/Año)</button>
+        <button type="button" id="dm-mode-cal">Calendario iOS</button>
+      </div>
+
+      <div id="dm-fast-pane">
+        <div class="hint" style="margin:0 0 6px;font-weight:600;">Atajos rápidos</div>
+        <div id="dm-shortcuts" class="shortcuts-scroll"></div>
+
+        <div class="field">
+          <label for="dm-year">Año</label>
+          <div class="stepper-row">
+            <button type="button" id="dm-year-dec" class="step-btn">−</button>
+            <input id="dm-year" type="number" inputmode="numeric" min="1950" max="2050" style="text-align:center;font-weight:700;" />
+            <button type="button" id="dm-year-inc" class="step-btn">+</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="dm-month">Mes</label>
+            <select id="dm-month"></select>
+          </div>
+          <div class="field">
+            <label for="dm-day">Día</label>
+            <div class="stepper-row">
+              <button type="button" id="dm-day-dec" class="step-btn">−</button>
+              <input id="dm-day" type="number" inputmode="numeric" min="1" max="31" style="text-align:center;font-weight:700;" />
+              <button type="button" id="dm-day-inc" class="step-btn">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="dm-cal-pane" class="hidden">
+        <div class="field">
+          <label for="dm-native-date">Selecciona en el calendario</label>
+          <input id="dm-native-date" type="date" />
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="dm-cancel" class="btn-tonal">Cancelar</button>
+        <button type="button" id="dm-confirm" class="btn-primary" style="width:auto;padding:10px 20px;">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="calculator.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
